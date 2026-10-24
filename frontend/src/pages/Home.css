@@ -28,7 +28,7 @@
   gap: 12px;
   color: #ffffff;
   font-size: 24px;
-  font-weight: 900;
+  font-weight: 600;
 }
 
 .home-page__brand img {
@@ -57,7 +57,7 @@
   color: #ffffff;
   font: inherit;
   font-size: 15px;
-  font-weight: 900;
+  font-weight: 600;
   cursor: pointer;
 }
 
