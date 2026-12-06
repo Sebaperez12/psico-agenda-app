@@ -30,6 +30,7 @@ Variables que Render ya configura desde `render.yaml`:
 Variables que hay que completar en Render:
 
 - `BACKEND_BASE_URL`: URL publica del backend, por ejemplo `https://psico-agenda-api.onrender.com`
+- `FRONTEND_BASE_URL`: URL publica del frontend para los enlaces de recuperacion de contrasena, por ejemplo `https://therapydesk.app`. En produccion debe usar HTTPS; si no se configura, se usa ese dominio por defecto.
 - `CORS_ORIGINS`: URL publica del frontend, por ejemplo `https://tu-app.vercel.app`
 - `ADMIN_EMAILS`: emails que deben tener acceso al panel admin, separados por coma
 - `MAIL_USERNAME`: usuario SMTP
@@ -65,6 +66,11 @@ CORS_ORIGINS=https://tu-app.vercel.app
 Luego redeploy del backend.
 
 ## 4. Smoke test
+
+La recuperacion de contrasena necesita el envio de correo ya configurado (Brevo API o SMTP).
+Las rutas `/forgot-password` y `/reset-password` deben servir `index.html`; `render.yaml`
+y `frontend/vercel.json` incluyen esta regla. Los enlaces vencen en 30 minutos y son de un solo uso.
+Al iniciar el backend se agregan automaticamente las columnas necesarias a la base existente.
 
 Revisar:
 

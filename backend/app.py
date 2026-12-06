@@ -2,8 +2,9 @@ import os
 import json
 import re
 import secrets
+import hashlib
 import threading
-from datetime import timedelta, datetime
+from datetime import timedelta, datetime, timezone
 from pathlib import Path
 from urllib.parse import quote, urlencode, urlparse
 from urllib.error import HTTPError, URLError
@@ -509,8 +510,10 @@ def create_app():
             preparer = db.engine.dialect.identifier_preparer
             table_identifier = preparer.quote(table_name)
             column_identifier = preparer.quote(column_name)
+            # Gunicorn workers can discover the same missing column at startup.
+            if_not_exists = "IF NOT EXISTS " if db.engine.dialect.name == "postgresql" else ""
             db.session.execute(text(
-                f"ALTER TABLE {table_identifier} ADD COLUMN {column_identifier} {production_column_sql(column_sql)}"
+                f"ALTER TABLE {table_identifier} ADD COLUMN {if_not_exists}{column_identifier} {production_column_sql(column_sql)}"
             ))
             db.session.commit()
 
@@ -990,6 +993,10 @@ def create_app():
         email_verified = db.Column(db.Boolean, nullable=False, default=False)
         email_verification_token = db.Column(db.String(120), nullable=True, unique=True)
         email_verification_sent_at = db.Column(db.DateTime, nullable=True)
+        password_reset_token_hash = db.Column(db.String(64), nullable=True)
+        password_reset_expires_at = db.Column(db.DateTime, nullable=True)
+        password_reset_requested_at = db.Column(db.DateTime, nullable=True)
+        session_version = db.Column(db.Integer, nullable=False, default=0)
 
         def serialize(self):
             return {
@@ -1248,6 +1255,10 @@ def create_app():
         ensure_column("user", "email_verified", "BOOLEAN DEFAULT 0")
         ensure_column("user", "email_verification_token", "VARCHAR(120)")
         ensure_column("user", "email_verification_sent_at", "DATETIME")
+        ensure_column("user", "password_reset_token_hash", "VARCHAR(64)")
+        ensure_column("user", "password_reset_expires_at", "DATETIME")
+        ensure_column("user", "password_reset_requested_at", "DATETIME")
+        ensure_column("user", "session_version", "INTEGER NOT NULL DEFAULT 0")
         ensure_column("admin_audit_log", "target_user_id", "INTEGER")
         ensure_column("password_reset_request", "mail_sent", "BOOLEAN DEFAULT 0")
         ensure_column("password_reset_request", "mail_error", "TEXT")
@@ -2281,38 +2292,138 @@ def create_app():
             "profile": profile.serialize(user.email) if profile else None,
         }), 200
 
+    @jwt.additional_claims_loader
+    def session_claims(identity):
+        user = db.session.get(User, int(identity))
+        return {"session_version": user.session_version if user else 0}
+
+    @jwt.token_in_blocklist_loader
+    def session_revoked(_header, payload):
+        try:
+            user = db.session.get(User, int(payload["sub"]))
+        except (ValueError, TypeError, KeyError):
+            return True
+        return not user or payload.get("session_version", 0) != user.session_version
+
+    @jwt.revoked_token_loader
+    def revoked_session_response(_header, _payload):
+        return jsonify({"msg": "Tu sesión venció. Volvé a ingresar."}), 401
+
     @app.post("/auth/forgot-password")
     def forgot_password():
         body = request.get_json(silent=True) or {}
+        if not isinstance(body, dict) or not isinstance(body.get("email"), str):
+            return jsonify({"msg": "Ingresa un email valido para solicitar recuperacion"}), 400
         email = normalize_email(body.get("email"))
-        generic_msg = "Si el email esta registrado, el administrador vera una solicitud de recuperacion."
+        generic_msg = (
+            "Si el email corresponde a una cuenta activa, recibirás un enlace para cambiar "
+            "tu contraseña. Revisá también la carpeta de spam. "
+            "Si no llega, esperá un minuto antes de volver a solicitarlo."
+        )
 
         email_error = validate_required_email(email)
         if email_error:
             return jsonify({"msg": "Ingresa un email valido para solicitar recuperacion"}), 400
 
-        user = User.query.filter_by(email=email).first()
+        # Use a configured origin, never the incoming Host/Origin headers.
+        frontend_url = get_env(
+            "FRONTEND_BASE_URL",
+            "https://therapydesk.app" if app.config["IS_PRODUCTION"] else "http://127.0.0.1:5173",
+        ).rstrip("/")
+        parsed_url = urlparse(frontend_url)
+        if (parsed_url.scheme not in {"http", "https"} or not parsed_url.hostname
+                or parsed_url.username or parsed_url.password or parsed_url.query or parsed_url.fragment
+                or (app.config["IS_PRODUCTION"] and parsed_url.scheme != "https")):
+            app.logger.error("Password recovery requires a valid FRONTEND_BASE_URL")
+            return jsonify({"msg": generic_msg}), 200
 
-        if user:
-            reset_request = PasswordResetRequest.query.filter_by(
-                user_id=user.id,
-                status="pending",
-            ).first()
-            if not reset_request:
-                reset_request = PasswordResetRequest(user_id=user.id, email=user.email)
-                db.session.add(reset_request)
-            reset_request.mail_sent = False
-            reset_request.mail_error = None
-
-            add_admin_audit_log(
-                user,
-                user,
-                "password_reset_requested",
-                "El usuario solicito recuperar su password",
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        # Atomic cooldown shared by all workers; repeated clicks do not invalidate the email just sent.
+        updated = User.query.filter(
+            User.email == email,
+            User.is_active.is_(True),
+            or_(User.password_reset_requested_at.is_(None),
+                User.password_reset_requested_at <= now - timedelta(minutes=1)),
+        ).update({
+            User.password_reset_token_hash: token_hash,
+            User.password_reset_expires_at: now + timedelta(minutes=30),
+            User.password_reset_requested_at: now,
+        }, synchronize_session=False)
+        db.session.commit()
+        if updated:
+            # A fragment keeps the secret out of frontend server logs and referrers.
+            reset_url = f"{frontend_url}/reset-password#token={token}"
+            sent, _ = send_email(
+                email,
+                "Restablecé tu contraseña de TherapyDesk",
+                "Recibimos una solicitud para cambiar tu contraseña.\n\n"
+                f"Elegí una nueva contraseña aquí:\n{reset_url}\n\n"
+                "El enlace vence en 30 minutos y se puede usar una sola vez. "
+                "Si no lo solicitaste, ignorá este correo. Tu contraseña no cambió.",
+                html_body=f"""
+                <div style="font-family:Arial,sans-serif;color:#10204a;line-height:1.6">
+                  <h2>Restablecé tu contraseña</h2>
+                  <p>Recibimos una solicitud para cambiar tu contraseña de TherapyDesk.</p>
+                  <p><a href="{escape(reset_url)}" style="display:inline-block;background:#0f8f68;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">Elegir nueva contraseña</a></p>
+                  <p>El enlace vence en 30 minutos y se puede usar una sola vez.</p>
+                  <p>Si no lo solicitaste, ignorá este correo. Tu contraseña no cambió.</p>
+                </div>
+                """,
+                sender_name="TherapyDesk",
             )
-            db.session.commit()
-
+            if not sent:
+                app.logger.error("Password recovery email could not be sent")
+                User.query.filter_by(password_reset_token_hash=token_hash).update({
+                    User.password_reset_token_hash: None,
+                    User.password_reset_expires_at: None,
+                }, synchronize_session=False)
+                db.session.commit()
         return jsonify({"msg": generic_msg}), 200
+
+    @app.post("/auth/reset-password")
+    def reset_password():
+        body = request.get_json(silent=True) or {}
+        if not isinstance(body, dict):
+            return jsonify({"msg": "Solicitud inválida"}), 400
+        token = body.get("token")
+        password = body.get("password")
+        invalid_msg = "El enlace es inválido o venció. Solicitá uno nuevo para cambiar tu contraseña."
+        if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
+            return jsonify({"msg": invalid_msg}), 400
+        if not isinstance(password, str) or len(password) > 256:
+            return jsonify({"msg": "Ingresá una contraseña de hasta 256 caracteres"}), 400
+        password_error = validate_password_strength(password)
+        if password_error:
+            return jsonify({"msg": password_error}), 400
+
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        valid_user = User.query.filter(
+            User.password_reset_token_hash == token_hash,
+            User.password_reset_expires_at > now,
+            User.is_active.is_(True),
+        )
+        user = valid_user.first()
+        if not user:
+            return jsonify({"msg": invalid_msg}), 400
+        user_id = user.id
+        # Consume and change the password in one UPDATE so concurrent submissions cannot reuse a token.
+        updated = valid_user.update({
+            User.password_hash: generate_password_hash(password),
+            User.password_reset_token_hash: None,
+            User.password_reset_expires_at: None,
+            User.session_version: User.session_version + 1,
+        }, synchronize_session=False)
+        if not updated:
+            db.session.rollback()
+            return jsonify({"msg": invalid_msg}), 400
+        PasswordResetRequest.query.filter_by(user_id=user_id, status="pending").update({
+            "status": "resolved", "resolved_at": get_local_now(),
+        }, synchronize_session=False)
+        db.session.commit()
+        return jsonify({"msg": "Contraseña actualizada. Ya podés ingresar con tu nueva contraseña."}), 200
 
     @app.get("/me")
     @jwt_required()
@@ -2748,6 +2859,9 @@ def create_app():
             return jsonify({"msg": password_error}), 400
 
         user.password_hash = generate_password_hash(password)
+        user.password_reset_token_hash = None
+        user.password_reset_expires_at = None
+        user.session_version += 1
         add_admin_audit_log(
             admin_user,
             user,

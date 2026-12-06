@@ -303,6 +303,31 @@
   line-height: 1.4;
 }
 
+.login-card__recovery-help {
+  margin: 0 0 8px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.login-card__recovery-label,
+.login-card__recovery-show {
+  color: var(--color-text-strong);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.login-card__recovery-show {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.login-card__recovery-show input {
+  width: auto;
+}
+
 @media (max-width: 940px) {
   .login-page {
     height: auto;

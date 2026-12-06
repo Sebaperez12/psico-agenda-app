@@ -108,25 +108,6 @@ export default function Login() {
     }
   };
 
-  const requestPasswordRecovery = async () => {
-    setMsg("");
-    const normalizedEmail = normalizeEmail(email);
-    if (!isValidEmail(normalizedEmail)) {
-      setMsg("Ingresa un email valido para solicitar recuperacion");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const data = await api.post("/auth/forgot-password", { email: normalizedEmail });
-      setMsg(data.msg);
-    } catch (e) {
-      setMsg(e.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <main className="login-page">
       <Link className="login-page__home-link" to="/" aria-label="Volver al inicio">
@@ -193,14 +174,13 @@ export default function Login() {
               </button>
             </div>
             {!isRegister && (
-              <button
-                type="button"
+              <Link
                 className="login-card__forgot"
-                onClick={requestPasswordRecovery}
-                disabled={loading}
+                to="/forgot-password"
+                state={{ email }}
               >
                 ¿Olvidaste tu contraseña?
-              </button>
+              </Link>
             )}
 
             <div className="login-card__actions">

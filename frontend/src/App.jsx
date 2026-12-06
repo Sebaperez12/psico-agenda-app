@@ -17,6 +17,7 @@ import Home from "./pages/Home";
 import PublicBooking from "./pages/PublicBooking";
 import ConfirmEmail from "./pages/ConfirmEmail";
 import EmailConfirmed from "./pages/EmailConfirmed";
+import PasswordRecovery from "./pages/PasswordRecovery";
 
 export default function App() {
   return (
@@ -24,6 +25,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/forgot-password" element={<PasswordRecovery key="request" />} />
+        <Route path="/reset-password" element={<PasswordRecovery key="reset" reset />} />
         <Route path="/email-confirmed" element={<EmailConfirmed />} />
         <Route path="/reservar/:slug" element={<PublicBooking />} />
 
