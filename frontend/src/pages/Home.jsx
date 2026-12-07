@@ -30,17 +30,17 @@ function getVisitorKey() {
 export default function Home() {
   const [videoOpen, setVideoOpen] = useState(false);
   const [showMobileSignup, setShowMobileSignup] = useState(false);
-  const signupRef = useRef(null);
+  const heroRef = useRef(null);
   const [loggedInRedirect, setLoggedInRedirect] = useState("");
   const isLoggedIn = Boolean(localStorage.getItem("token"));
 
   useEffect(() => {
-    const signup = signupRef.current;
-    if (!signup || !window.IntersectionObserver) return;
+    const hero = heroRef.current;
+    if (!hero || !window.IntersectionObserver) return;
     const observer = new IntersectionObserver(([entry]) => {
       setShowMobileSignup(!entry.isIntersecting && entry.boundingClientRect.bottom < 0);
     });
-    observer.observe(signup);
+    observer.observe(hero);
     return () => observer.disconnect();
   }, []);
 
@@ -114,27 +114,12 @@ export default function Home() {
       </header>
 
       <section className="home-page__main">
-        <div className="home-page__hero">
+        <div ref={heroRef} className="home-page__hero">
           <p className="home-page__eyebrow">Agenda clínica gratuita para terapeutas</p>
           <h1>Tu agenda y tus pacientes, en un solo lugar.</h1>
           <p className="home-page__intro">
             Organizá tus turnos, guardá la información de tus pacientes y compartí tu
             disponibilidad. Gratis y desde cualquier dispositivo.
-          </p>
-          <div className="home-page__actions">
-            <Link ref={signupRef} className="home-page__cta home-page__cta--primary" to="/register">
-              Crear mi cuenta gratis
-            </Link>
-            <button className="home-page__demo-link" type="button" onClick={() => setVideoOpen(true)}>
-              <span className="home-page__play-icon" aria-hidden="true" /> Ver cómo funciona
-            </button>
-          </div>
-          <p className="home-page__free-note">
-            Sin tarjeta. Empezá con tu email y una contraseña.
-          </p>
-          <p className="home-page__trust">
-            <span aria-hidden="true" />
-            Pensado para profesionales de la salud mental.
           </p>
         </div>
 
