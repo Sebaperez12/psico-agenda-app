@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import dashboardImage from "../assets/dashboard-web.jpg";
 import logo from "../assets/logo 6 baja max.png";
@@ -29,20 +29,8 @@ function getVisitorKey() {
 
 export default function Home() {
   const [videoOpen, setVideoOpen] = useState(false);
-  const [showMobileSignup, setShowMobileSignup] = useState(false);
-  const heroRef = useRef(null);
   const [loggedInRedirect, setLoggedInRedirect] = useState("");
   const isLoggedIn = Boolean(localStorage.getItem("token"));
-
-  useEffect(() => {
-    const hero = heroRef.current;
-    if (!hero || !window.IntersectionObserver) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      setShowMobileSignup(!entry.isIntersecting && entry.boundingClientRect.bottom < 0);
-    });
-    observer.observe(hero);
-    return () => observer.disconnect();
-  }, []);
 
   useEffect(() => {
     if (isLoggedIn || sessionStorage.getItem(homeVisitSessionKey)) return;
@@ -114,12 +102,12 @@ export default function Home() {
       </header>
 
       <section className="home-page__main">
-        <div ref={heroRef} className="home-page__hero">
+        <div className="home-page__hero">
           <p className="home-page__eyebrow">Agenda clínica gratuita para terapeutas</p>
-          <h1>Tu agenda y tus pacientes, en un solo lugar.</h1>
+          <h1>Tu agenda y tus pacientes, en un solo lugar. Gratis.</h1>
           <p className="home-page__intro">
-            Organizá tus turnos, guardá la información de tus pacientes y compartí tu
-            disponibilidad. Gratis y desde cualquier dispositivo.
+            Pensada para profesionales que necesitan ver su semana, registrar pacientes y compartir
+            disponibilidad sin perder tiempo entre planillas, mensajes y recordatorios manuales.
           </p>
         </div>
 
@@ -135,15 +123,6 @@ export default function Home() {
       </section>
 
       <section className="home-page__info" aria-label="Información de TherapyDesk">
-        <div className="home-page__section-heading">
-          <p className="home-page__eyebrow">Todo en un mismo espacio</p>
-          <h2>Una herramienta simple para gestionar tu consulta diaria.</h2>
-          <p>
-            Pensada para profesionales que necesitan ver su semana, registrar pacientes y compartir
-            disponibilidad sin perder tiempo entre planillas, mensajes y recordatorios manuales.
-          </p>
-        </div>
-
         <div className="home-page__features">
           <article className="home-page__feature">
             <span>01</span>
@@ -171,43 +150,6 @@ export default function Home() {
           </article>
         </div>
       </section>
-
-      <section className="home-page__workflow" aria-label="Cómo funciona">
-        <div>
-          <p className="home-page__eyebrow">Cómo empezar</p>
-          <h2>Un primer paso simple. El resto, a tu ritmo.</h2>
-        </div>
-        <ol className="home-page__steps">
-          <li>
-            <strong>1. Creá tu cuenta gratis.</strong>
-            Solo necesitás tu email y una contraseña. No te pedimos una tarjeta.
-          </li>
-          <li>
-            <strong>2. Confirmá tu email.</strong>
-            Abrí el enlace que te enviamos para activar tu cuenta.
-          </li>
-          <li>
-            <strong>3. Prepará tu espacio.</strong>
-            Completá tu perfil profesional y empezá a organizar tus horarios y pacientes.
-          </li>
-        </ol>
-      </section>
-
-      <section className="home-page__closing">
-        <div>
-          <p className="home-page__eyebrow">Para consultas profesionales</p>
-          <h2>Menos administración, más foco en la atención.</h2>
-        </div>
-        <Link className="home-page__cta home-page__cta--primary" to="/register">
-          Crear mi cuenta gratis
-        </Link>
-      </section>
-
-      {showMobileSignup && !videoOpen && (
-        <nav className="home-page__mobile-signup" aria-label="Crear una cuenta">
-          <Link className="home-page__cta home-page__cta--primary" to="/register">Crear mi cuenta gratis</Link>
-        </nav>
-      )}
 
       {videoOpen && (
         <div className="home-page__video-modal" role="dialog" aria-modal="true" aria-label="Video de presentación">
