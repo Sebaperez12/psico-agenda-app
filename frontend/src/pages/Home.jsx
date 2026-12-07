@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
+import HomePublications from "../components/HomePublications";
 import dashboardImage from "../assets/dashboard-web.jpg";
 import logo from "../assets/logo 6 baja max.png";
 import api from "../services/api";
@@ -150,6 +151,8 @@ export default function Home() {
           </article>
         </div>
       </section>
+
+      <HomePublications />
 
       {videoOpen && (
         <div className="home-page__video-modal" role="dialog" aria-modal="true" aria-label="Video de presentación">
