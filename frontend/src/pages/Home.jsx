@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import dashboardImage from "../assets/dashboard.png";
+import dashboardImage from "../assets/dashboard-web.jpg";
 import logo from "../assets/logo 6 baja max.png";
 import api from "../services/api";
 import "./Home.css";
@@ -29,8 +29,20 @@ function getVisitorKey() {
 
 export default function Home() {
   const [videoOpen, setVideoOpen] = useState(false);
+  const [showMobileSignup, setShowMobileSignup] = useState(false);
+  const signupRef = useRef(null);
   const [loggedInRedirect, setLoggedInRedirect] = useState("");
   const isLoggedIn = Boolean(localStorage.getItem("token"));
+
+  useEffect(() => {
+    const signup = signupRef.current;
+    if (!signup || !window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setShowMobileSignup(!entry.isIntersecting && entry.boundingClientRect.bottom < 0);
+    });
+    observer.observe(signup);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (isLoggedIn || sessionStorage.getItem(homeVisitSessionKey)) return;
@@ -97,32 +109,32 @@ export default function Home() {
         </Link>
         <nav className="home-page__nav" aria-label="Acceso">
           <Link to="/login">Ingresar</Link>
-          <Link className="home-page__nav-primary" to="/login?mode=register">Registrarme</Link>
+          <Link className="home-page__nav-primary" to="/register">Crear cuenta gratis</Link>
         </nav>
       </header>
 
       <section className="home-page__main">
         <div className="home-page__hero">
           <p className="home-page__eyebrow">Agenda clínica gratuita para terapeutas</p>
-          <h1>Ordena tu práctica sin sumar más trabajo.</h1>
+          <h1>Tu agenda y tus pacientes, en un solo lugar.</h1>
           <p className="home-page__intro">
-            TherapyDesk es una agenda clínica gratuita que reúne pacientes, disponibilidad y
-            reservas en un solo lugar para que puedas trabajar con más claridad.
+            Organizá tus turnos, guardá la información de tus pacientes y compartí tu
+            disponibilidad. Gratis y desde cualquier dispositivo.
           </p>
           <div className="home-page__actions">
-            <Link className="home-page__cta home-page__cta--primary" to="/login?mode=register">
-              Crear cuenta
+            <Link ref={signupRef} className="home-page__cta home-page__cta--primary" to="/register">
+              Crear mi cuenta gratis
             </Link>
-            <Link className="home-page__cta" to="/login">
-              Ya tengo cuenta
-            </Link>
+            <button className="home-page__demo-link" type="button" onClick={() => setVideoOpen(true)}>
+              <span className="home-page__play-icon" aria-hidden="true" /> Ver cómo funciona
+            </button>
           </div>
           <p className="home-page__free-note">
-            Crear y usar tu cuenta es gratis.
+            Sin tarjeta. Empezá con tu email y una contraseña.
           </p>
           <p className="home-page__trust">
             <span aria-hidden="true" />
-            Seguro, confidencial y diseñado para psicólogos.
+            Pensado para profesionales de la salud mental.
           </p>
         </div>
 
@@ -133,7 +145,7 @@ export default function Home() {
               <span className="home-page__play-icon" />
             </span>
           </button>
-          <p className="home-page__preview-caption">Mira en una demo breve como TherapyDesk ordena tu agenda y tus pacientes.</p>
+          <p className="home-page__preview-caption">Conocé tu próxima agenda. Mirá la demo sin registrarte.</p>
         </div>
       </section>
 
@@ -177,21 +189,21 @@ export default function Home() {
 
       <section className="home-page__workflow" aria-label="Cómo funciona">
         <div>
-          <p className="home-page__eyebrow">Flujo de trabajo</p>
-          <h2>De la disponibilidad al seguimiento, sin ruido.</h2>
+          <p className="home-page__eyebrow">Cómo empezar</p>
+          <h2>Un primer paso simple. El resto, a tu ritmo.</h2>
         </div>
         <ol className="home-page__steps">
           <li>
-            <strong>Configura tus horarios.</strong>
-            Define días, franjas y lugares de atención para que el sistema trabaje con tu agenda real.
+            <strong>1. Creá tu cuenta gratis.</strong>
+            Solo necesitás tu email y una contraseña. No te pedimos una tarjeta.
           </li>
           <li>
-            <strong>Organiza cada turno.</strong>
-            Asocia pacientes, modalidades y detalles clínicos desde una vista preparada para revisar rápido.
+            <strong>2. Confirmá tu email.</strong>
+            Abrí el enlace que te enviamos para activar tu cuenta.
           </li>
           <li>
-            <strong>Da seguimiento.</strong>
-            Consulta el historial del paciente y mantén tus registros unidos a la evolución de cada caso.
+            <strong>3. Prepará tu espacio.</strong>
+            Completá tu perfil profesional y empezá a organizar tus horarios y pacientes.
           </li>
         </ol>
       </section>
@@ -201,10 +213,16 @@ export default function Home() {
           <p className="home-page__eyebrow">Para consultas profesionales</p>
           <h2>Menos administración, más foco en la atención.</h2>
         </div>
-        <Link className="home-page__cta home-page__cta--primary" to="/login?mode=register">
-          Empezar ahora
+        <Link className="home-page__cta home-page__cta--primary" to="/register">
+          Crear mi cuenta gratis
         </Link>
       </section>
+
+      {showMobileSignup && !videoOpen && (
+        <nav className="home-page__mobile-signup" aria-label="Crear una cuenta">
+          <Link className="home-page__cta home-page__cta--primary" to="/register">Crear mi cuenta gratis</Link>
+        </nav>
+      )}
 
       {videoOpen && (
         <div className="home-page__video-modal" role="dialog" aria-modal="true" aria-label="Video de presentación">

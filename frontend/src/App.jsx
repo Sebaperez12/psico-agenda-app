@@ -25,6 +25,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Login register />} />
         <Route path="/forgot-password" element={<PasswordRecovery key="request" />} />
         <Route path="/reset-password" element={<PasswordRecovery key="reset" reset />} />
         <Route path="/email-confirmed" element={<EmailConfirmed />} />
