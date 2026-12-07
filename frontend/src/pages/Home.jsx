@@ -123,35 +123,6 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="home-page__info" aria-label="Información de TherapyDesk">
-        <div className="home-page__features">
-          <article className="home-page__feature">
-            <span>01</span>
-            <h3>Agenda clara</h3>
-            <p>
-              Visualiza turnos por día y semana, crea citas en pocos pasos y mantén cada horario
-              organizado con estado, paciente y modalidad.
-            </p>
-          </article>
-          <article className="home-page__feature">
-            <span>02</span>
-            <h3>Pacientes centralizados</h3>
-            <p>
-              Guarda datos de contacto, historial de sesiones y notas importantes para encontrar
-              rápido la información que necesitas antes de cada encuentro.
-            </p>
-          </article>
-          <article className="home-page__feature">
-            <span>03</span>
-            <h3>Reservas más simples</h3>
-            <p>
-              Configura tu disponibilidad y permite que tus pacientes soliciten horarios de manera
-              ordenada, reduciendo idas y vueltas por mensaje.
-            </p>
-          </article>
-        </div>
-      </section>
-
       <HomePublications />
 
       {videoOpen && (
